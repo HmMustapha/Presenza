@@ -1,77 +1,50 @@
-# 🎓 Presenza
+# Presenza
 
-Smart University Attendance Management System
+A mobile app that replaces the paper roll call at university. The professor shows a QR code, students scan it, and their attendance is recorded.
 
-<p align="center">   <strong>Scan. Attend. Simplify.</strong> </p>
+> **Status: first version working.** The app and its server run from this repository. It has been tested in a browser, not yet on a real phone, and it is not on an app store.
 
-<p align="center">   A modern mobile application that digitalizes university attendance management using QR Code technology. </p>
+![Presenza storyboard in six panels, in French: a slow roll call, installing the app, signing up, scanning the QR code in class, attendance confirmed, and the attendance history](presenza_storyboard.webp)
 
-<p align="center">   <img src="https://img.shields.io/badge/Project-Mobile%20Application-blue?style=for-the-badge" alt="Mobile Application" />   <img src="https://img.shields.io/badge/Technology-QR%20Code-0f766e?style=for-the-badge" alt="QR Code" />   <img src="https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge" alt="In Development" /> </p>
+## The idea, panel by panel
 
----
+1. **The problem.** The professor is about to lose 20 minutes of class calling names.
+2. **Install.** A student scans a poster and downloads the app.
+3. **Sign up.** They register as a student or a teacher, with their ID number.
+4. **Scan.** The professor shows a QR code on the classroom screen, and students scan it from their seats.
+5. **Confirmed.** The app tells the student that their attendance is recorded.
+6. **Look back.** Students can see their attendance history and share it.
 
-## 📌 About The Project
+## Who it is for
 
-**Presenza** is a mobile application designed to simplify and digitalize university attendance management.
+| Role | What they can do |
+|---|---|
+| Professor | Create courses, show a QR code for each session, follow and correct the list, export it as CSV |
+| Student | Join a course, scan the code, check and share their own attendance |
+| Administrator | Validate professors and manage users |
 
-The application uses QR Code technology to provide a fast, efficient, and reliable way to record student attendance. Professors can generate QR codes for their courses, while students can scan them to register their presence.
+## Plan
 
-Presenza aims to replace traditional paper-based attendance methods with a modern digital solution.
+**First version**
 
-## ✨ Key Features
+- [x] Storyboard
+- [x] Sign-up for students and professors
+- [x] A QR code for each class session
+- [x] Scanning and confirmation
+- [x] Attendance history
+- [x] QR codes that expire, so a code cannot be reused after class
 
-- 📱 **Mobile Application:** Easy-to-use and intuitive interface.
-- 🔳 **QR Code Generation:** Professors can generate QR codes for their sessions.
-- 📷 **QR Code Scanning:** Students can scan codes to register attendance.
-- 👨‍🏫 **Professor Management:** Manage courses and attendance sessions.
-- 🎓 **Student Management:** Simplify student attendance tracking.
-- 📊 **Attendance Records:** Keep attendance data organized.
-- 🔒 **Secure Registration:** Improve attendance tracking reliability.
+**Later**
 
-## 🎯 Project Objectives
+- Test on real phones
+- Attendance statistics for professors
+- Reminders
+- Password reset and change
+- Location check, to confirm students are in the room
 
-- Eliminate manual attendance registration.
-- Reduce errors and save classroom time.
-- Simplify attendance management for professors.
-- Provide students with a convenient check-in experience.
-- Digitalize university administrative processes.
+## Run it
 
-## 👥 User Roles
-
-| Role              | Responsibilities                                  |
-| ----------------- | ------------------------------------------------- |
-| 👨‍🏫 Professor   | Generate QR codes and manage attendance sessions. |
-| 🎓 Student        | Scan QR codes and check attendance status.        |
-| 🛡️ Administrator | Manage users and oversee the system.              |
-
-## 🛠️ Technologies Used
-
-- **Mobile Development:** React Native with Expo SDK 58 and Expo Router
-- **Programming Language:** TypeScript, for both the app and the server
-- **Server:** Node.js and Express 5
-- **Database:** SQLite, through Node's built-in `node:sqlite`
-- **QR Code:** `react-native-qrcode-svg` to generate, `expo-camera` to scan
-- **Version Control:** Git & GitHub
-
-## 📂 Project Structure
-
-```text
-Presenza/
-├── mobile/                    # The app (student, professor and admin)
-│   ├── src/app/               # Screens, one file per route
-│   ├── src/components/        # Logo and shared UI components
-│   ├── src/lib/               # API client, sign-in, theme, formatting
-│   └── assets/                # Icons
-├── server/                    # The API
-│   ├── src/                   # Routes, database, security, seed scripts
-│   └── test/                  # API tests
-├── presenza_storyboard.webp   # Original storyboard
-└── README.md
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
+You need:
 
 - Git
 - Node.js 24 or later
@@ -90,7 +63,7 @@ npm install
 ### 2. Start the server
 
 ```bash
-cd server
+cd ../server
 npm run seed
 npm start
 ```
@@ -144,7 +117,7 @@ npm run typecheck
 npm run lint
 ```
 
-## 🔐 How Attendance Works
+## How attendance works
 
 1. A professor registers, and an administrator validates the account.
 2. The professor creates a course and gives students its 6-character code.
@@ -154,42 +127,12 @@ npm run lint
 
 The QR code is signed and changes every 15 seconds. The previous code still works for one more period, so a photo of it stops working within 30 seconds. This does not stop someone from sharing the code live with an absent student.
 
-## 📸 Screenshots
+## Built with
 
-Screenshots of the application will be added here as development progresses.
+- **App** (`mobile/`): React Native with Expo SDK 58 and Expo Router, in TypeScript
+- **Server** (`server/`): Node.js, Express 5 and SQLite, in TypeScript
+- **QR codes**: `react-native-qrcode-svg` to show them, `expo-camera` to scan them
 
-\<!-- Add screenshots here using: ![Home Screen]\(screenshots/home.png) -->
+## About
 
-## 🔮 Future Improvements
-
-- Notifications and reminders.
-- Password reset and change.
-- Location check, to confirm students are in the room.
-
-## 🎓 Academic Project
-
-Presenza is developed as part of a university mobile application development project, with the objective of applying mobile development concepts to solve a real-world problem in university environments.
-
-## 🤝 Contributing
-
-Contributions, suggestions, and feedback are welcome!
-
-1. Fork the repository.
-2. Create a new branch.
-3. Commit your changes.
-4. Push your branch.
-5. Open a Pull Request.
-
-## 📄 License
-
-This project is currently developed for academic purposes. Licensing details may be added later.
-
----
-
----
-
-<p align="center">
-  <strong>Presenza — Scan. Attend. Simplify.</strong>
-  <br />
-  Made with ❤️ for smarter university attendance.
-</p>
+A university mobile development project, made by a student team.

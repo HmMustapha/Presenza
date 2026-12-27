@@ -1,40 +1,91 @@
-# Presenza
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/presenza-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/presenza-light.svg">
+    <img src="docs/presenza-light.svg" width="720" alt="Presenza">
+  </picture>
+</h1>
 
-A mobile app that replaces the paper roll call at university. The professor shows a QR code, students scan it, and their attendance is recorded.
+A mobile app that replaces the paper roll call at university. The professor shows a QR code, students scan it from their seats, and their attendance is recorded.
 
-> **Status: first version working.** The app and its server run from this repository. It has been tested in a browser, not yet on a real phone, and it is not on an app store.
+| Professor | Student | Administrator |
+|:---:|:---:|:---:|
+| <img src="docs/professor-session.jpg" width="250" alt="Professor screen: a large QR code, the time left, and 3 of 4 students present"> | <img src="docs/student-home.jpg" width="250" alt="Student screen: two courses with one square per session, the attendance history, and a button to scan the QR code"> | <img src="docs/admin.jpg" width="250" alt="Administrator screen: one professor waiting for approval, and the searchable list of accounts"> |
+| Shows the code and follows the list live | Scans, then checks their attendance | Approves professors and manages accounts |
 
-![Presenza storyboard in six panels, in French: a slow roll call, installing the app, signing up, scanning the QR code in class, attendance confirmed, and the attendance history](presenza_storyboard.webp)
+The screenshots show demo data. The app's interface is in French.
 
-## The idea, panel by panel
+> **Status: first version working.** It runs from this repository and has been tested in a browser, not yet on a real phone. It is not on an app store.
 
-1. **The problem.** The professor is about to lose 20 minutes of class calling names.
-2. **Install.** A student scans a poster and downloads the app.
-3. **Sign up.** They register as a student or a teacher, with their ID number.
-4. **Scan.** The professor shows a QR code on the classroom screen, and students scan it from their seats.
-5. **Confirmed.** The app tells the student that their attendance is recorded.
-6. **Look back.** Students can see their attendance history and share it.
+## Try it
 
-## Who it is for
+You need Git and Node.js 24 or later.
 
-| Role | What they can do |
+**1. Get the code**
+
+```bash
+git clone https://github.com/HmMustapha/Presenza.git
+cd Presenza
+```
+
+**2. Start the server**
+
+```bash
+cd server
+npm install
+npm run seed
+npm start
+```
+
+**3. Start the app**, in a second terminal opened in the `Presenza` folder
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Press `w` to open the app in a browser, then sign in with a demo account. The password is `presenza-demo` for all of them.
+
+| Account | Matricule (ID number) |
 |---|---|
-| Professor | Create courses, show a QR code for each session, follow and correct the list, export it as CSV |
-| Student | Join a course, scan the code, check and share their own attendance |
-| Administrator | Validate professors and manage users |
+| Administrator | `ADMIN` |
+| Professor | `PROF-001` |
+| Professor waiting for approval | `PROF-002` |
+| Students | `ETU-001` to `ETU-004` |
 
-## Plan
+<details>
+<summary><b>On a phone</b></summary>
 
-**First version**
+This has not been tested on a real phone yet.
 
-- [x] Storyboard
-- [x] Sign-up for students and professors
-- [x] A QR code for each class session
-- [x] Scanning and confirmation
-- [x] Attendance history
-- [x] QR codes that expire, so a code cannot be reused after class
+1. Install [Expo Go](https://expo.dev/go) and connect the phone to the same Wi-Fi network as the computer.
+2. Scan the code that `npx expo start` shows in the terminal.
 
-**Later**
+The app looks for the server on the computer that runs Expo, on port 4000. If it cannot reach it:
+
+- On Windows, allow Node.js through the firewall on private networks.
+- If the server is on another machine, set `EXPO_PUBLIC_API_URL` (for example `http://192.168.1.20:4000`) before `npx expo start`.
+
+</details>
+
+## How it works
+
+1. A professor signs up, and an administrator approves the account.
+2. The professor creates a course and gives students its 6-character code to join.
+3. The professor starts a session and projects the QR code. A session lasts 15 minutes unless they choose another duration.
+4. Students scan the code from the app and see "Présence validée !".
+5. The professor follows the list live, corrects it by hand if a phone is missing, and exports it as CSV.
+
+Students can look back at their attendance in each course and share it.
+
+### What stops cheating, and what does not
+
+- The QR code is signed by the server and changes every 15 seconds. A photo of it stops working within 30 seconds.
+- A scan counts only if the student has joined the course and the session is still open.
+- **It does not check that the student is in the room.** Someone could still send the code live to an absent friend.
+
+## Not done yet
 
 - Test on real phones
 - Attendance statistics for professors
@@ -42,97 +93,54 @@ A mobile app that replaces the paper roll call at university. The professor show
 - Password reset and change
 - Location check, to confirm students are in the room
 
-## Run it
+## Use it for real
 
-You need:
-
-- Git
-- Node.js 24 or later
-- A phone with [Expo Go](https://expo.dev/go), an emulator, or just a browser
-
-### 1. Get the code and install
-
-```bash
-git clone https://github.com/HmMustapha/Presenza.git
-cd Presenza/server
-npm install
-cd ../mobile
-npm install
-```
-
-### 2. Start the server
-
-```bash
-cd ../server
-npm run seed
-npm start
-```
-
-`npm run seed` fills an empty database with demo accounts. Skip it for real use. The API listens on port 4000 and stores its data in `server/data/presenza.db`.
-
-| Demo account           | Matricule                |
-| ---------------------- | ------------------------ |
-| Administrator          | `ADMIN`                  |
-| Professor              | `PROF-001`               |
-| Professor, to validate | `PROF-002`               |
-| Students               | `ETU-001` to `ETU-004`   |
-
-They all share the password `presenza-demo`.
-
-### 3. Start the app
-
-In a second terminal:
-
-```bash
-cd mobile
-npx expo start
-```
-
-Scan the code shown in the terminal with your phone, or press `w` to open the app in a browser.
-
-The phone and the computer must be on the same Wi-Fi network. The app finds the server on the computer that runs Expo. If it cannot reach it:
-
-- Allow Node.js through the Windows firewall on private networks.
-- To use a server elsewhere, set `EXPO_PUBLIC_API_URL` (for example `http://192.168.1.20:4000`) before `npx expo start`.
-
-### Real use
-
-Create the first administrator instead of running the seed:
+Do not run `npm run seed`: the demo password is public. Create the first administrator instead. The command asks for a password.
 
 ```bash
 cd server
 npm run create-admin -- ADMIN-01 "Full Name"
 ```
 
-Put the server behind HTTPS before using it outside a trusted network, because passwords would otherwise travel unencrypted.
+Put the server behind HTTPS before using it outside a trusted network. Otherwise passwords travel unencrypted.
 
-### Tests and checks
+| Server setting | Default | What it changes |
+|---|---|---|
+| `PORT` | `4000` | The port the API listens on. If you change it, set `EXPO_PUBLIC_API_URL` for the app too |
+| `PRESENZA_DB` | `server/data/presenza.db` | Where the SQLite database is stored |
+
+## Development
+
+| Folder | What is in it |
+|---|---|
+| `mobile/` | The app: React Native, Expo SDK 58 and Expo Router, in TypeScript |
+| `server/` | The API: Node.js, Express 5 and SQLite, in TypeScript |
+
+Run the checks from each folder:
 
 ```bash
-cd server
+# in server/
 npm test
 npm run typecheck
-cd ../mobile
+
+# in mobile/
 npm run typecheck
 npm run lint
 ```
 
-## How attendance works
+The server tests cover scanning, expired and forged codes, manual corrections, roles, and sign-in.
 
-1. A professor registers, and an administrator validates the account.
-2. The professor creates a course and gives students its 6-character code.
-3. The professor starts a session and projects the QR code.
-4. Students scan it from the app and see "Présence validée !".
-5. The professor follows the list live, corrects it by hand if needed, and exports it as CSV.
+## Where it started
 
-The QR code is signed and changes every 15 seconds. The previous code still works for one more period, so a photo of it stops working within 30 seconds. This does not stop someone from sharing the code live with an absent student.
+The project began as this storyboard.
 
-## Built with
+![Presenza storyboard in six panels, in French: a slow roll call, installing the app, signing up, scanning the QR code in class, attendance confirmed, and the attendance history](presenza_storyboard.webp)
 
-- **App** (`mobile/`): React Native with Expo SDK 58 and Expo Router, in TypeScript
-- **Server** (`server/`): Node.js, Express 5 and SQLite, in TypeScript
-- **QR codes**: `react-native-qrcode-svg` to show them, `expo-camera` to scan them
+## Made by
 
-## About
+A university mobile development project by four students:
 
-A university mobile development project, made by a student team.
+- Hamdi Mustapha
+- Neguez Islam
+- Djelaili Ilyes Abderrahmane
+- Boureguig Billal

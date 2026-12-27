@@ -46,62 +46,113 @@ Presenza aims to replace traditional paper-based attendance methods with a moder
 
 ## 🛠️ Technologies Used
 
-*Update this section according to the technologies actually used in the project.*
-
-- **Mobile Development:** [Your Framework]
-- **Programming Language:** [Your Language]
-- **Database:** [Your Database]
-- **QR Code:** QR Code Generation & Scanning
+- **Mobile Development:** React Native with Expo SDK 58 and Expo Router
+- **Programming Language:** TypeScript, for both the app and the server
+- **Server:** Node.js and Express 5
+- **Database:** SQLite, through Node's built-in `node:sqlite`
+- **QR Code:** `react-native-qrcode-svg` to generate, `expo-camera` to scan
 - **Version Control:** Git & GitHub
 
 ## 📂 Project Structure
 
 ```text
 Presenza/
-│
-├── assets/              # Images, icons and other resources
-├── lib/                 # Application source code (if Flutter)
-├── android/             # Android configuration
-├── ios/                 # iOS configuration
-├── test/                # Application tests
-├── README.md            # Project documentation
-└── ...
+├── mobile/                    # The app (student, professor and admin)
+│   ├── src/app/               # Screens, one file per route
+│   ├── src/components/        # Logo and shared UI components
+│   ├── src/lib/               # API client, sign-in, theme, formatting
+│   └── assets/                # Icons
+├── server/                    # The API
+│   ├── src/                   # Routes, database, security, seed scripts
+│   └── test/                  # API tests
+├── presenza_storyboard.webp   # Original storyboard
+└── README.md
 ```
-
-*The structure may vary depending on the development framework.*
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
-Make sure you have installed:
-
 - Git
-- Your mobile development framework and SDK
-- Android Studio or Visual Studio Code
-- An Android emulator or physical device
+- Node.js 24 or later
+- A phone with [Expo Go](https://expo.dev/go), an emulator, or just a browser
 
-### Installation
-
-**1. Clone the repository**
+### 1. Get the code and install
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/presenza.git
+git clone https://github.com/HmMustapha/Presenza.git
+cd Presenza/server
+npm install
+cd ../mobile
+npm install
 ```
 
-**2. Navigate to the project directory**
+### 2. Start the server
 
 ```bash
-cd presenza
+cd server
+npm run seed
+npm start
 ```
 
-**3. Install dependencies**
+`npm run seed` fills an empty database with demo accounts. Skip it for real use. The API listens on port 4000 and stores its data in `server/data/presenza.db`.
 
-Run the appropriate dependency installation command for your framework.
+| Demo account           | Matricule                |
+| ---------------------- | ------------------------ |
+| Administrator          | `ADMIN`                  |
+| Professor              | `PROF-001`               |
+| Professor, to validate | `PROF-002`               |
+| Students               | `ETU-001` to `ETU-004`   |
 
-**4. Launch the application**
+They all share the password `presenza-demo`.
 
-Run the project using your development environment.
+### 3. Start the app
+
+In a second terminal:
+
+```bash
+cd mobile
+npx expo start
+```
+
+Scan the code shown in the terminal with your phone, or press `w` to open the app in a browser.
+
+The phone and the computer must be on the same Wi-Fi network. The app finds the server on the computer that runs Expo. If it cannot reach it:
+
+- Allow Node.js through the Windows firewall on private networks.
+- To use a server elsewhere, set `EXPO_PUBLIC_API_URL` (for example `http://192.168.1.20:4000`) before `npx expo start`.
+
+### Real use
+
+Create the first administrator instead of running the seed:
+
+```bash
+cd server
+npm run create-admin -- ADMIN-01 "Full Name"
+```
+
+Put the server behind HTTPS before using it outside a trusted network, because passwords would otherwise travel unencrypted.
+
+### Tests and checks
+
+```bash
+cd server
+npm test
+npm run typecheck
+cd ../mobile
+npm run typecheck
+npm run lint
+```
+
+## 🔐 How Attendance Works
+
+1. A professor registers, and an administrator validates the account.
+2. The professor creates a course and gives students its 6-character code.
+3. The professor starts a session and projects the QR code.
+4. Students scan it from the app and see "Présence validée !".
+5. The professor follows the list live, corrects it by hand if needed, and exports it as CSV.
+
+The QR code is signed and changes every 15 seconds. The previous code still works for one more period, so a photo of it stops working within 30 seconds. This does not stop someone from sharing the code live with an absent student.
 
 ## 📸 Screenshots
 
@@ -111,12 +162,9 @@ Screenshots of the application will be added here as development progresses.
 
 ## 🔮 Future Improvements
 
-- Real-time attendance synchronization.
-- Attendance statistics and reports.
-- Session expiration for QR codes.
-- Attendance history for students.
 - Notifications and reminders.
-- Enhanced security and authentication.
+- Password reset and change.
+- Location check, to confirm students are in the room.
 
 ## 🎓 Academic Project
 

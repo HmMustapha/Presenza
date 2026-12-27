@@ -141,6 +141,6 @@ The project began as this storyboard.
 A university mobile development project by four students:
 
 - Hamdi Mustapha
-- Neguez Islam
+- ElHabash Fares
 - Djelaili Ilyes Abderrahmane
 - Boureguig Billal

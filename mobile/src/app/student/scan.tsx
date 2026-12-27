@@ -30,6 +30,7 @@ export default function Scan() {
     try {
       const result = await api<ScanResult>('POST', '/attendance/scan', { qr });
       setState({ step: 'done', result });
+      announce(`${result.alreadyMarked ? 'Déjà enregistré' : 'Présence validée'}, ${result.course}`);
       vibrate(Haptics.NotificationFeedbackType.Success);
     } catch (e) {
       setState({
@@ -37,6 +38,7 @@ export default function Scan() {
         message: errorMessage(e),
         notEnrolled: e instanceof ApiError && e.code === 'not_enrolled',
       });
+      announce(`Présence non enregistrée. ${errorMessage(e)}`);
       vibrate(Haptics.NotificationFeedbackType.Error);
     }
   };
@@ -153,10 +155,15 @@ function vibrate(type: Haptics.NotificationFeedbackType) {
   if (process.env.EXPO_OS !== 'web') void Haptics.notificationAsync(type).catch(() => {});
 }
 
+/** Someone who cannot see the screen turn green has to hear it. In a browser, `role="alert"` does it. */
+function announce(message: string) {
+  if (process.env.EXPO_OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
+}
+
 function Result({ children }: { children: React.ReactNode }) {
   return (
     <Screen>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
+      <View style={{ flex: 1, justifyContent: 'center' }} role="alert">
         <Card>{children}</Card>
       </View>
     </Screen>
@@ -168,7 +175,9 @@ function Success({ children, action }: { children: React.ReactNode; action: Reac
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.success, { paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.successBody}>{children}</View>
+      <View style={styles.successBody} role="alert">
+        {children}
+      </View>
       <View style={styles.successAction}>{action}</View>
     </View>
   );

@@ -4,7 +4,19 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Module, ModuleGrid } from '@/components/modules';
-import { Banner, Button, Choice, Field, List, Pending, Row, Screen, Txt, useWide } from '@/components/ui';
+import {
+  Button,
+  Choice,
+  Columns,
+  Field,
+  List,
+  Loading,
+  Row,
+  Screen,
+  Txt,
+  problemFrom,
+  useWide,
+} from '@/components/ui';
 import { api, errorMessage, type SessionDetail, type SessionStudent } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { sessionCsv } from '@/lib/csv';
@@ -12,6 +24,7 @@ import { fold, formatDateTime, formatDuration, formatTime } from '@/lib/format';
 import { shareCsv } from '@/lib/share';
 import { colors } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useMore } from '@/lib/use-more';
 
 const POLL_MS = 3000;
 /** From this many students on, scrolling to a name is slower than typing it. */
@@ -27,7 +40,15 @@ export default function Session() {
   const [query, setQuery] = useState('');
   const { width, height } = useWindowDimensions();
   const wideScreen = useWide();
-  if (!data) return <Pending error={error} retry={reload} />;
+  // Always in alphabetical order: names that moved on each scan would slip away from the finger.
+  const search = fold(query);
+  const shown = (data?.students ?? []).filter(
+    (s) =>
+      (filter === 'all' || (filter === 'present') === (s.markedAt !== null)) &&
+      fold(`${s.name} ${s.matricule}`).includes(search),
+  );
+  const { visible, hidden, showMore } = useMore(shown);
+  if (!data) return <Loading error={error} retry={reload} />;
 
   const total = data.students.length;
   const present = data.students.filter((s) => s.markedAt !== null).length;
@@ -79,7 +100,7 @@ export default function Session() {
         {present} / {total} présents
       </Txt>
       <View style={data.open && { alignSelf: 'center' }}>
-        <ModuleGrid size={22} states={data.students.map((s) => (s.markedAt ? 'present' : absent))} />
+        <ModuleGrid onBlue size={22} states={data.students.map((s) => (s.markedAt ? 'present' : absent))} />
       </View>
     </View>
   );
@@ -106,23 +127,24 @@ export default function Session() {
     </>
   );
 
-  // Always in alphabetical order: names that moved on each scan would slip away from the finger.
-  const search = fold(query);
-  const shown = data.students.filter(
-    (s) =>
-      (filter === 'all' || (filter === 'present') === (s.markedAt !== null)) &&
-      fold(`${s.name} ${s.matricule}`).includes(search),
+  const exportButton = (
+    <Button
+      icon="download"
+      label="Exporter la liste (CSV)"
+      kind={data.open ? 'secondary' : 'primary'}
+      onPress={exportCsv}
+    />
   );
+  // While the session is open on a wide screen, the QR code takes the other half.
+  const split = wideScreen && !data.open;
   const list = (
     <Screen
       hero={wide ? undefined : stage || summary}
-      footer={
-        !data.open &&
-        total > 0 && <Button icon="download" label="Exporter la liste (CSV)" onPress={exportCsv} />
-      }
+      wide={split}
+      problem={problemFrom(actionError, () => setActionError(null), error, reload)}
+      footer={!data.open && !split && total > 0 && exportButton}
     >
       <Stack.Screen options={{ title: data.course }} />
-      {(actionError ?? error) && <Banner>{(actionError ?? error)!}</Banner>}
       {total === 0 && (
         <Txt>
           {data.open
@@ -130,70 +152,79 @@ export default function Session() {
             : 'Aucun étudiant n’était inscrit à ce cours.'}
         </Txt>
       )}
-      {total > 0 && (
-        <>
-          <Choice
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'all', label: 'Inscrits', count: total },
-              { value: 'missing', label: data.open ? 'En attente' : 'Absents', count: total - present },
-              { value: 'present', label: 'Présents', count: present },
-            ]}
-          />
-          {total >= SEARCH_FROM && (
-            <Field
-              label="Rechercher un nom ou un matricule"
-              value={query}
-              onChangeText={setQuery}
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-          )}
-          <Txt variant="small">Touchez un nom pour corriger sa présence.</Txt>
-          {shown.length === 0 && (
-            <Txt>
-              {search
-                ? 'Aucun étudiant ne correspond.'
-                : filter === 'present'
-                  ? 'Personne n’a encore été marqué présent.'
-                  : 'Tout le monde est présent.'}
-            </Txt>
-          )}
-        </>
-      )}
-      {shown.length > 0 && (
-        <List>
-          {shown.map((s, i) => (
-            <Row
-              key={s.id}
-              first={i === 0}
-              role="checkbox"
-              accessibilityLabel={`${s.name}, ${s.matricule}`}
-              accessibilityState={{ checked: s.markedAt !== null }}
-              onPress={() => toggle(s)}
-            >
-              <Module check state={s.markedAt ? 'present' : absent} size={30} />
-              <View style={{ flex: 1 }}>
-                <Txt variant="strong">{s.name}</Txt>
-                <Txt variant="small">{s.matricule}</Txt>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Txt
-                  variant="strong"
-                  color={s.markedAt ? colors.greenDark : data.open ? colors.inkSoft : colors.red}
-                >
-                  {s.markedAt ? formatTime(s.markedAt) : data.open ? 'En attente' : 'Absent'}
+      <Columns gap={16} split={split}>
+        <View style={{ gap: 16 }}>
+          {total > 0 && (
+            <>
+              <Choice
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: 'Inscrits', count: total },
+                  { value: 'missing', label: data.open ? 'En attente' : 'Absents', count: total - present },
+                  { value: 'present', label: 'Présents', count: present },
+                ]}
+              />
+              {total >= SEARCH_FROM && (
+                <Field
+                  label="Rechercher un nom ou un matricule"
+                  value={query}
+                  onChangeText={setQuery}
+                  onClear={() => setQuery('')}
+                  autoCorrect={false}
+                  returnKeyType="search"
+                />
+              )}
+              <Txt variant="small">Touchez un nom pour corriger sa présence.</Txt>
+              {shown.length === 0 && (
+                <Txt>
+                  {search
+                    ? 'Aucun étudiant ne correspond.'
+                    : filter === 'present'
+                      ? 'Personne n’a encore été marqué présent.'
+                      : 'Tout le monde est présent.'}
                 </Txt>
-                {s.method === 'manual' && <Txt variant="small">à la main</Txt>}
-              </View>
-            </Row>
-          ))}
-        </List>
-      )}
-      {data.open && total > 0 && (
-        <Button icon="download" label="Exporter la liste (CSV)" kind="secondary" onPress={exportCsv} />
-      )}
+              )}
+              {split && exportButton}
+            </>
+          )}
+        </View>
+        <View style={{ gap: 16 }}>
+          {shown.length > 0 && (
+            <List>
+              {visible.map((s, i) => (
+                <Row
+                  key={s.id}
+                  first={i === 0}
+                  role="checkbox"
+                  accessibilityLabel={`${s.name}, ${s.matricule}`}
+                  accessibilityState={{ checked: s.markedAt !== null }}
+                  onPress={() => toggle(s)}
+                >
+                  <Module check state={s.markedAt ? 'present' : absent} size={30} />
+                  <View style={{ flex: 1 }}>
+                    <Txt variant="strong">{s.name}</Txt>
+                    <Txt variant="small">{s.matricule}</Txt>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Txt
+                      variant="strong"
+                      color={s.markedAt ? colors.greenDark : data.open ? colors.inkSoft : colors.red}
+                    >
+                      {s.markedAt ? formatTime(s.markedAt) : data.open ? 'En attente' : 'Absent'}
+                    </Txt>
+                    {s.method === 'manual' && <Txt variant="small">à la main</Txt>}
+                  </View>
+                </Row>
+              ))}
+            </List>
+          )}
+          {hidden > 0 && (
+            <Button kind="secondary" label={`Afficher la suite (${hidden})`} onPress={showMore} />
+          )}
+          {data.open && total > 0 && exportButton}
+        </View>
+      </Columns>
     </Screen>
   );
 
@@ -225,7 +256,7 @@ function Remaining({ ms }: { ms: number }) {
     return () => clearInterval(timer);
   }, [ms]);
   return (
-    <Txt center color={colors.onBlueSoft}>
+    <Txt center color={colors.onBlueSoft} style={{ fontVariant: ['tabular-nums'] }}>
       Fin de l’appel dans {formatDuration(left)}
     </Txt>
   );

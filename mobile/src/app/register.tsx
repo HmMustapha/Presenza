@@ -2,8 +2,9 @@ import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { Banner, Button, Card, Choice, Field, Screen, Txt } from '@/components/ui';
-import { api, errorMessage, type User } from '@/lib/api';
+import { api, ApiError, errorMessage, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { validate } from '@/lib/validate';
 
 export default function Register() {
   const router = useRouter();
@@ -12,13 +13,34 @@ export default function Register() {
   const [name, setName] = useState('');
   const [matricule, setMatricule] = useState('');
   const [password, setPassword] = useState('');
+  // A field is judged once the person leaves it, not while they are still typing.
+  const [checked, setChecked] = useState({ name: false, matricule: false, password: false });
+  const [taken, setTaken] = useState<string | null>(null);
+  const nameInput = useRef<ComponentRef<typeof TextInput>>(null);
   const matriculeInput = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const problems = {
+    name: validate.name(name),
+    matricule:
+      validate.matricule(matricule) ??
+      (matricule === taken ? 'Ce matricule a déjà un compte. Connectez-vous ou corrigez-le.' : null),
+    password: validate.newPassword(password),
+  };
+  const shown = (field: keyof typeof problems) => (checked[field] ? problems[field] : null);
+  // Passing through an empty field is not a mistake yet.
+  const leave = (field: keyof typeof problems, value: string) => {
+    if (value) setChecked((c) => ({ ...c, [field]: true }));
+  };
+
   const submit = async () => {
     setError(null);
+    setChecked({ name: true, matricule: true, password: true });
+    if (problems.name) return nameInput.current?.focus();
+    if (problems.matricule) return matriculeInput.current?.focus();
+    if (problems.password) return passwordInput.current?.focus();
     try {
       const r = await api<{ user: User; token: string | null }>('POST', '/auth/register', {
         role,
@@ -29,6 +51,11 @@ export default function Register() {
       if (r.token) await signIn(r.user, r.token);
       else setPending(true);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'matricule_taken') {
+        setTaken(matricule);
+        matriculeInput.current?.focus();
+        return;
+      }
       setError(errorMessage(e));
     }
   };
@@ -63,7 +90,10 @@ export default function Register() {
         <Txt variant="small">Un administrateur validera votre compte avant la première connexion.</Txt>
       )}
       <Field
+        ref={nameInput}
         label="Nom complet"
+        error={shown('name')}
+        onBlur={() => leave('name', name)}
         value={name}
         onChangeText={setName}
         autoComplete="name"
@@ -74,6 +104,8 @@ export default function Register() {
       <Field
         ref={matriculeInput}
         label="Matricule"
+        error={shown('matricule')}
+        onBlur={() => leave('matricule', matricule)}
         value={matricule}
         onChangeText={setMatricule}
         autoCapitalize="characters"
@@ -87,6 +119,8 @@ export default function Register() {
         ref={passwordInput}
         label="Mot de passe"
         hint="8 caractères minimum"
+        error={shown('password')}
+        onBlur={() => leave('password', password)}
         value={password}
         onChangeText={setPassword}
         secureTextEntry

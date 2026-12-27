@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { Module, ModuleGrid } from '@/components/modules';
 import {
   Banner,
@@ -10,10 +10,11 @@ import {
   Columns,
   Field,
   List,
-  Pending,
+  Loading,
   Screen,
   Section,
   Txt,
+  problemFrom,
   useWide,
 } from '@/components/ui';
 import { api, errorMessage, type HistoryEntry, type StudentCourse } from '@/lib/api';
@@ -47,7 +48,7 @@ export default function StudentHome() {
     await Promise.all([courses.reload(), history.reload()]);
   };
   const error = courses.error ?? history.error;
-  if (!courses.data || !history.data) return <Pending error={error} retry={reload} />;
+  if (!courses.data || !history.data) return <Loading error={error} retry={reload} />;
 
   const entries = history.data.history;
   const open = entries.filter((h) => h.status === 'open');
@@ -74,6 +75,7 @@ export default function StudentHome() {
     <Screen
       wide
       onRefresh={reload}
+      problem={problemFrom(null, () => {}, error, reload)}
       footer={wide ? undefined : scan}
       hero={
         <View style={wide ? styles.heroWide : { gap: 16 }}>
@@ -108,7 +110,6 @@ export default function StudentHome() {
         </View>
       }
     >
-      {error && <Banner>{error}</Banner>}
       <Columns>
         <Section
           title="Mes cours"
@@ -269,26 +270,36 @@ function JoinCourse({
 }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const fail = (message: string) => {
+    setError(message);
+    input.current?.focus();
+  };
 
   const submit = async () => {
-    if (code.length < 6) return setError('Le code du cours comporte 6 caractères.');
+    if (code.length < 6) return fail('Le code du cours comporte 6 caractères.');
     setError(null);
     try {
       const { course } = await api<{ course: { name: string } }>('POST', '/student/courses', { code });
       await onJoined(course.name);
     } catch (e) {
-      setError(errorMessage(e));
+      fail(errorMessage(e));
     }
   };
 
   return (
     <Card>
       <Field
+        ref={input}
         label="Code du cours"
+        error={error}
         hint="6 caractères, donnés par votre enseignant"
         value={code}
         // A pasted code often comes with spaces around it.
-        onChangeText={(t) => setCode(t.replace(/\s/g, '').toUpperCase().slice(0, 6))}
+        onChangeText={(t) => {
+          setCode(t.replace(/\s/g, '').toUpperCase().slice(0, 6));
+          setError(null);
+        }}
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="off"
@@ -297,7 +308,6 @@ function JoinCourse({
         onSubmitEditing={submit}
         style={styles.code}
       />
-      {error && <Banner>{error}</Banner>}
       <Button label="Rejoindre le cours" kind="secondary" onPress={submit} />
       {onCancel && <Button small kind="quiet" label="Annuler" onPress={onCancel} />}
     </Card>

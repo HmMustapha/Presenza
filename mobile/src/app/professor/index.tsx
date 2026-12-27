@@ -1,18 +1,18 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { Module } from '@/components/modules';
 import {
-  Banner,
   Button,
   Card,
   Field,
   List,
-  Pending,
+  Loading,
   Row,
   Screen,
   Section,
   Txt,
+  problemFrom,
   useWide,
 } from '@/components/ui';
 import { api, errorMessage, type ProfessorCourse } from '@/lib/api';
@@ -30,7 +30,7 @@ export default function ProfessorHome() {
   const { data, error, reload } = useApi<{ courses: ProfessorCourse[] }>('/courses');
   const [adding, setAdding] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  if (!data) return <Pending error={error} retry={reload} />;
+  if (!data) return <Loading error={error} retry={reload} />;
 
   const { courses } = data;
   const empty = courses.length === 0;
@@ -52,6 +52,7 @@ export default function ProfessorHome() {
     <Screen
       wide
       onRefresh={reload}
+      problem={problemFrom(startError, () => setStartError(null), error, reload)}
       hero={
         <>
           <View>
@@ -84,7 +85,6 @@ export default function ProfessorHome() {
         </>
       }
     >
-      {(startError ?? error) && <Banner>{(startError ?? error)!}</Banner>}
       <Section
         title="Mes cours"
         action={
@@ -128,6 +128,8 @@ export default function ProfessorHome() {
                   ) : (
                     <Button
                       small
+                      // While a session runs, showing its QR code is the one thing to do first.
+                      kind={running.length > 0 ? 'secondary' : 'primary'}
                       icon="play"
                       label={`Lancer une séance de ${DEFAULT_MINUTES} min`}
                       accessibilityLabel={`Lancer une séance de ${DEFAULT_MINUTES} minutes pour ${c.name}`}
@@ -149,7 +151,14 @@ function NewCourse({ onCancel }: { onCancel?: () => void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const fail = (message: string) => {
+    setError(message);
+    input.current?.focus();
+  };
+
   const submit = async () => {
+    if (!name.trim()) return fail('Donnez un nom au cours.');
     setError(null);
     try {
       const { id } = await api<{ id: number }>('POST', '/courses', { name });
@@ -157,7 +166,7 @@ function NewCourse({ onCancel }: { onCancel?: () => void }) {
       onCancel?.();
       router.push(`/professor/course/${id}`);
     } catch (e) {
-      setError(errorMessage(e));
+      fail(errorMessage(e));
     }
   };
 
@@ -165,15 +174,19 @@ function NewCourse({ onCancel }: { onCancel?: () => void }) {
     <Card>
       {!onCancel && <Txt>Créez votre premier cours pour lancer une séance.</Txt>}
       <Field
+        ref={input}
         label="Nom du cours"
+        error={error}
         value={name}
-        onChangeText={setName}
+        onChangeText={(t) => {
+          setName(t);
+          setError(null);
+        }}
         maxLength={80}
         autoFocus={onCancel !== undefined}
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      {error && <Banner>{error}</Banner>}
       <Button label="Créer le cours" onPress={submit} />
       {onCancel && <Button small kind="quiet" label="Annuler" onPress={onCancel} />}
     </Card>

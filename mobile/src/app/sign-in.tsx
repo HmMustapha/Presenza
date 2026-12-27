@@ -15,11 +15,18 @@ export default function SignIn() {
   const wide = useWide();
   const [matricule, setMatricule] = useState('');
   const [password, setPassword] = useState('');
+  const [missing, setMissing] = useState({ matricule: false, password: false });
+  const matriculeInput = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
     setError(null);
+    // An empty form would count as a failed attempt, and those are limited.
+    const empty = { matricule: !matricule.trim(), password: !password };
+    setMissing(empty);
+    if (empty.matricule) return matriculeInput.current?.focus();
+    if (empty.password) return passwordInput.current?.focus();
     try {
       const r = await api<{ user: User; token: string }>('POST', '/auth/login', { matricule, password });
       await signIn(r.user, r.token);
@@ -45,7 +52,9 @@ export default function SignIn() {
     <>
       <Txt variant="title">Connexion</Txt>
       <Field
+        ref={matriculeInput}
         label="Matricule"
+        error={missing.matricule && !matricule.trim() ? 'Entrez votre matricule.' : null}
         value={matricule}
         onChangeText={setMatricule}
         autoCapitalize="characters"
@@ -58,6 +67,7 @@ export default function SignIn() {
       <Field
         ref={passwordInput}
         label="Mot de passe"
+        error={missing.password && !password ? 'Entrez votre mot de passe.' : null}
         value={password}
         onChangeText={setPassword}
         secureTextEntry

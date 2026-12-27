@@ -1,3 +1,18 @@
+/* Web only: what a phone does by itself. Colour changes ease in, and a double tap does not zoom. */
+[role='button'],
+[role='radio'],
+[role='checkbox'] {
+  touch-action: manipulation;
+  transition: background-color 140ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [role='button'],
+  [role='radio'],
+  [role='checkbox'] {
+    transition: none;
+  }
+}
+
 /* Web only: keyboard focus. The white gap shows on blue, the navy ring on light backgrounds. */
 :focus-visible:not(input, textarea) {
   outline: 3px solid #13263b;

@@ -1,6 +1,8 @@
-import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -49,23 +51,46 @@ export function Txt({
   style,
   ...props
 }: TextProps & { variant?: Variant; color?: string; center?: boolean }) {
+  const level = variant === 'display' ? 1 : variant === 'title' ? 2 : undefined;
   return (
     <Text
-      accessibilityRole={variant === 'title' || variant === 'display' ? 'header' : undefined}
+      accessibilityRole={level && 'header'}
+      {...(Platform.OS === 'web' && level && { 'aria-level': level })}
       {...props}
       style={[text[variant], color ? { color } : null, center && { textAlign: 'center' }, style]}
     />
   );
 }
 
+export interface Problem {
+  message: string;
+  label: string;
+  onPress: () => unknown;
+}
+
+/** An action that failed can only be acknowledged; data that failed to load can be asked for again. */
+export function problemFrom(
+  actionError: string | null,
+  dismiss: () => void,
+  loadError: string | null,
+  reload: () => Promise<void>,
+): Problem | null {
+  if (actionError) return { message: actionError, label: 'Fermer', onPress: dismiss };
+  if (loadError) return { message: loadError, label: 'Réessayer', onPress: reload };
+  return null;
+}
+
 export function Screen({
   children,
+  problem,
   onRefresh,
   hero,
   footer,
   wide,
 }: {
   children: ReactNode;
+  /** Pinned to the bottom, so it is seen however far the list has been scrolled. */
+  problem?: Problem | null;
   onRefresh?: () => Promise<void>;
   /** Shown on blue across the full width, continuing the header. */
   hero?: ReactNode;
@@ -101,6 +126,21 @@ export function Screen({
         )}
         <View style={[styles.screen, width]}>{children}</View>
       </ScrollView>
+      {problem && (
+        <View
+          role="alert"
+          accessibilityLiveRegion="assertive"
+          style={[styles.problem, !footer && { paddingBottom: insets.bottom + 8 }]}
+        >
+          <View style={styles.problemInner}>
+            <Icon name="alert" color={colors.red} />
+            <Txt color={colors.red} style={{ flex: 1 }}>
+              {problem.message}
+            </Txt>
+            <Button small kind="alert" label={problem.label} onPress={problem.onPress} />
+          </View>
+        </View>
+      )}
       {footer && (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           <View style={styles.footerInner}>{footer}</View>
@@ -111,10 +151,20 @@ export function Screen({
 }
 
 /** Side by side when there is room, one under the other on a phone. */
-export function Columns({ children }: { children: ReactNode[] }) {
-  const wide = useWide();
+export function Columns({
+  children,
+  gap = 28,
+  split = true,
+}: {
+  children: ReactNode[];
+  /** Between the two when they are stacked. */
+  gap?: number;
+  /** Off where the screen is wide but the space given to the columns is not. */
+  split?: boolean;
+}) {
+  const wide = useWide() && split;
   return (
-    <View style={wide ? styles.columns : { gap: 28 }}>
+    <View style={wide ? styles.columns : { gap }}>
       {children.map((child, i) => (
         <View key={i} style={wide && { flex: 1 }}>
           {child}
@@ -152,6 +202,8 @@ const KINDS = {
   secondary: { background: colors.wash, pressed: '#C6D9EE', text: colors.blueDeep },
   danger: { background: colors.redWash, pressed: '#F5D0CB', text: colors.red },
   onBlue: { background: colors.blueDeep, pressed: '#0D3A6C', text: colors.paper },
+  /** On the red strip of a problem. */
+  alert: { background: colors.paper, pressed: '#F5D0CB', text: colors.red },
   /** For an action repeated on every row, where a filled button would shout. */
   quiet: { background: 'transparent', pressed: colors.wash, text: colors.blueDeep },
 };
@@ -183,10 +235,14 @@ export function Button({
         styles.button,
         small && styles.buttonSmall,
         { backgroundColor: state.pressed || isHovered(state) ? KINDS[kind].pressed : KINDS[kind].background },
-        busy && { opacity: 0.6 },
       ]}
     >
-      {icon && <Icon name={icon} color={KINDS[kind].text} size={small ? 18 : 22} />}
+      {/* Takes the place of the icon, so a button that has one keeps its width. */}
+      {busy ? (
+        <BusyMark color={KINDS[kind].text} size={small ? 18 : 22} reserve={icon !== undefined} />
+      ) : (
+        icon && <Icon name={icon} color={KINDS[kind].text} size={small ? 18 : 22} />
+      )}
       <Txt
         variant="strong"
         center
@@ -199,27 +255,56 @@ export function Button({
   );
 }
 
+/** Without an icon to replace, it sits over the button's left padding and moves nothing. */
+function BusyMark({ color, size, reserve }: { color: string; size: number; reserve: boolean }) {
+  return (
+    <View style={reserve ? { width: size, height: size } : styles.busyFloating} aria-hidden>
+      <ActivityIndicator size="small" color={color} style={reserve && { width: size, height: size }} />
+    </View>
+  );
+}
+
 export function Field({
   label,
   hint,
+  error,
+  onClear,
   secureTextEntry,
   style,
+  onBlur,
   ...props
-}: TextInputProps & { label: string; hint?: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  /** Says how to fix this field; takes the place of the hint. */
+  error?: string | null;
+  /** Adds a button that empties the field, for a search. */
+  onClear?: () => void;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
+}) {
+  const noteId = useId();
+  const note = error || hint;
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   return (
     <View style={{ gap: 6 }}>
       <Txt variant="strong">{label}</Txt>
-      <View style={[styles.input, focused && styles.inputFocused]}>
+      <View style={[styles.input, error ? styles.inputInvalid : null, focused && styles.inputFocused]}>
         <TextInput
           accessibilityLabel={label}
-          accessibilityHint={hint}
+          accessibilityHint={note}
+          {...(Platform.OS === 'web' && {
+            'aria-describedby': note ? noteId : undefined,
+            'aria-invalid': !!error,
+          })}
           placeholderTextColor={colors.inkSoft}
           {...props}
           secureTextEntry={secureTextEntry && !visible}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           style={[styles.inputText, style]}
         />
         {secureTextEntry && (
@@ -231,8 +316,24 @@ export function Field({
             onPress={() => setVisible(!visible)}
           />
         )}
+        {onClear && !!props.value && (
+          <Button
+            small
+            kind="quiet"
+            label="Effacer"
+            accessibilityLabel="Effacer la recherche"
+            onPress={onClear}
+          />
+        )}
       </View>
-      {hint && <Txt variant="small">{hint}</Txt>}
+      {note && (
+        <View nativeID={noteId} accessibilityLiveRegion="polite" style={styles.note}>
+          {error ? <Icon name="alert" color={colors.red} size={18} /> : null}
+          <Txt variant="small" color={error ? colors.red : undefined} style={{ flexShrink: 1 }}>
+            {note}
+          </Txt>
+        </View>
+      )}
     </View>
   );
 }
@@ -265,7 +366,13 @@ export function Choice<T extends string | number>({
             ]}
           >
             {o.count !== undefined && (
-              <Txt variant="title" center color={selected ? colors.paper : colors.ink}>
+              <Txt
+                variant="title"
+                accessibilityRole="none"
+                center
+                style={styles.figures}
+                color={selected ? colors.paper : colors.ink}
+              >
                 {o.count}
               </Txt>
             )}
@@ -346,10 +453,14 @@ export function Banner({ tone = 'error', children }: { tone?: 'error' | 'info'; 
   const error = tone === 'error';
   return (
     <View
+      role={error ? 'alert' : 'status'}
       accessibilityLiveRegion="polite"
       style={[styles.banner, { backgroundColor: error ? colors.redWash : colors.wash }]}
     >
-      <Txt color={error ? colors.red : colors.ink}>{children}</Txt>
+      <Icon name={error ? 'alert' : 'check'} color={error ? colors.red : colors.blueDeep} />
+      <Txt color={error ? colors.red : colors.ink} style={{ flex: 1 }}>
+        {children}
+      </Txt>
     </View>
   );
 }
@@ -366,6 +477,55 @@ export function Pending({ error, retry }: { error: string | null; retry: () => P
       ) : (
         <ActivityIndicator size="large" color={colors.blue} accessibilityLabel="Chargement" />
       )}
+    </View>
+  );
+}
+
+/** Stands in for a screen under a blue header until its data arrives, so nothing jumps when it does. */
+export function Loading({ error, retry }: { error: string | null; retry: () => Promise<void> }) {
+  const wide = useWide();
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    let animation: Animated.CompositeAnimation | undefined;
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce || !mounted) return;
+      const to = (toValue: number) =>
+        Animated.timing(pulse, { toValue, duration: 700, useNativeDriver: Platform.OS !== 'web' });
+      animation = Animated.loop(Animated.sequence([to(0.45), to(1)]));
+      animation.start();
+    });
+    return () => {
+      mounted = false;
+      animation?.stop();
+    };
+  }, [pulse]);
+
+  if (error) return <Pending error={error} retry={retry} />;
+  const width = wide && styles.wide;
+  const cards = (
+    <View style={{ gap: 16 }}>
+      <View style={[styles.bone, { width: 140, height: 24 }]} />
+      <View style={styles.boneCard} />
+      <View style={styles.boneCard} />
+    </View>
+  );
+  return (
+    <View
+      accessible
+      accessibilityLabel="Chargement"
+      accessibilityState={{ busy: true }}
+      style={{ flex: 1, backgroundColor: colors.ground, overflow: 'hidden' }}
+    >
+      <View style={styles.hero}>
+        <Animated.View style={[styles.heroInner, width, { opacity: pulse }]}>
+          <View style={[styles.bone, styles.boneOnBlue, { width: 200, height: 34 }]} />
+          <View style={[styles.bone, styles.boneOnBlue, { width: 150, height: 16 }]} />
+        </Animated.View>
+      </View>
+      <Animated.View style={[styles.screen, width, { opacity: pulse }]}>
+        <Columns>{wide ? [cards, cards] : [cards]}</Columns>
+      </Animated.View>
     </View>
   );
 }
@@ -411,7 +571,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 },
+  // Android asks for 48; an iPhone's header has room for 44.
+  buttonSmall: {
+    minHeight: Platform.OS === 'android' ? 48 : 44,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  busyFloating: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    paddingLeft: 6,
+  },
   input: {
     minHeight: 54,
     flexDirection: 'row',
@@ -423,6 +597,7 @@ const styles = StyleSheet.create({
     paddingRight: 4,
     backgroundColor: colors.paper,
   },
+  inputInvalid: { borderColor: colors.red },
   inputFocused: { borderColor: colors.blue, boxShadow: `0 0 0 3px ${colors.wash}` },
   inputText: {
     flex: 1,
@@ -441,7 +616,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 4,
   },
-  choiceItem: { flex: 1, minHeight: 46, paddingVertical: 6, borderRadius: 10, justifyContent: 'center' },
+  choiceItem: { flex: 1, minHeight: 48, paddingVertical: 6, borderRadius: 10, justifyContent: 'center' },
   card: { backgroundColor: colors.paper, borderRadius: 18, padding: 18, gap: 12 },
   list: { backgroundColor: colors.paper, borderRadius: 18, overflow: 'hidden' },
   pill: {
@@ -462,6 +637,27 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.line,
   },
-  banner: { borderRadius: 12, padding: 14 },
+  banner: { borderRadius: 12, padding: 14, flexDirection: 'row', gap: 10 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  /** Digits of equal width, so a changing number stays still. */
+  figures: { fontVariant: ['tabular-nums'] },
+  problem: {
+    backgroundColor: colors.redWash,
+    borderTopWidth: 2,
+    borderColor: colors.red,
+    paddingVertical: 8,
+  },
+  problemInner: {
+    width: '100%',
+    maxWidth: 660,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+  },
+  bone: { backgroundColor: colors.wash, borderRadius: 8 },
+  boneOnBlue: { backgroundColor: colors.blueDeep },
+  boneCard: { height: 120, borderRadius: 18, backgroundColor: colors.paper },
   pending: { flex: 1, justifyContent: 'center', gap: 20, padding: 32, backgroundColor: colors.ground },
 });

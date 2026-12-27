@@ -8,12 +8,13 @@ import {
   Choice,
   Columns,
   List,
-  Pending,
+  Loading,
   Pill,
   Row,
   Screen,
   Section,
   Txt,
+  problemFrom,
   useWide,
 } from '@/components/ui';
 import { api, errorMessage, type CourseDetail } from '@/lib/api';
@@ -21,6 +22,7 @@ import { formatDateTime, plural } from '@/lib/format';
 import { shareText } from '@/lib/share';
 import { colors } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useMore } from '@/lib/use-more';
 
 const SESSIONS_SHOWN = 5;
 
@@ -31,7 +33,7 @@ export default function Course() {
   const { data, error, reload } = useApi<CourseDetail>(`/courses/${id}`);
   const [minutes, setMinutes] = useState(15);
   const [startError, setStartError] = useState<string | null>(null);
-  if (!data) return <Pending error={error} retry={reload} />;
+  if (!data) return <Loading error={error} retry={reload} />;
 
   const { course, sessions, students } = data;
   const current = sessions.find((s) => s.open);
@@ -49,6 +51,7 @@ export default function Course() {
     <Screen
       wide
       onRefresh={reload}
+      problem={problemFrom(startError, () => setStartError(null), error, reload)}
       hero={
         current ? (
           <Button icon="scan" label="Afficher le QR code" onPress={() => openSession(current.id)} />
@@ -72,7 +75,6 @@ export default function Course() {
       }
     >
       <Stack.Screen options={{ title: course.name }} />
-      {(startError ?? error) && <Banner>{(startError ?? error)!}</Banner>}
       <Columns>
         <View style={{ gap: 28 }}>
           <JoinCode name={course.name} code={course.joinCode} />
@@ -87,12 +89,14 @@ export default function Course() {
 function JoinCode({ name, code }: { name: string; code: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const share = async () =>
-    setNotice(await shareText(`Rejoignez le cours «\u00a0${name}\u00a0» dans Presenza avec le code ${code}.`));
+    setNotice(
+      await shareText(`Rejoignez le cours «\u00a0${name}\u00a0» dans Presenza avec le code ${code}.`),
+    );
   return (
     <Card>
       <Txt>Code à donner aux étudiants pour rejoindre le cours</Txt>
       <View style={styles.codeRow}>
-        <Txt variant="display" color={colors.blue} selectable style={styles.code}>
+        <Txt variant="display" accessibilityRole="none" color={colors.blue} selectable style={styles.code}>
           {code}
         </Txt>
         <Button
@@ -155,6 +159,7 @@ function Students({ students }: { students: CourseDetail['students'] }) {
   const absences = (s: CourseDetail['students'][number]) => s.sessions - s.attended;
   // The server already sorts by name.
   const sorted = order === 'name' ? students : [...students].sort((a, b) => absences(b) - absences(a));
+  const { visible, hidden, showMore } = useMore(sorted);
   return (
     <Section title="Étudiants">
       {students.length === 0 && (
@@ -172,7 +177,7 @@ function Students({ students }: { students: CourseDetail['students'] }) {
       )}
       {students.length > 0 && (
         <List>
-          {sorted.map((s, i) => (
+          {visible.map((s, i) => (
             <Row key={s.id} first={i === 0}>
               <View style={{ flex: 1 }}>
                 <Txt variant="strong">{s.name}</Txt>
@@ -188,6 +193,7 @@ function Students({ students }: { students: CourseDetail['students'] }) {
           ))}
         </List>
       )}
+      {hidden > 0 && <Button kind="secondary" label={`Afficher la suite (${hidden})`} onPress={showMore} />}
     </Section>
   );
 }

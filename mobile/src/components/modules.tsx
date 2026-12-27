@@ -12,20 +12,25 @@ export function Module({
   state,
   size = 16,
   check,
+  onBlue,
 }: {
   state: ModuleState;
   size?: number;
   /** Draws a check mark when present, where the square works as a checkbox. */
   check?: boolean;
+  /** On the blue header red and grey are hard to see, so there only filled or hollow counts. */
+  onBlue?: boolean;
 }) {
   const border =
-    state === 'present'
-      ? colors.green
-      : state === 'absent'
-        ? colors.red
-        : state === 'open'
-          ? colors.blue
-          : colors.edge;
+    onBlue && state !== 'open'
+      ? colors.paper
+      : state === 'present'
+        ? colors.greenDark
+        : state === 'absent'
+          ? colors.red
+          : state === 'open'
+            ? colors.blue
+            : colors.edge;
   return (
     <View
       style={[
@@ -35,7 +40,8 @@ export function Module({
           height: size,
           borderRadius: size * 0.22,
           borderColor: border,
-          backgroundColor: state === 'present' ? colors.green : colors.paper,
+          backgroundColor:
+            state === 'present' ? colors.green : onBlue && state !== 'open' ? 'transparent' : colors.paper,
         },
       ]}
     >
@@ -55,11 +61,19 @@ export function Module({
 }
 
 /** The text beside it gives the same information, so it is hidden from screen readers. */
-export function ModuleGrid({ states, size }: { states: ModuleState[]; size?: number }) {
+export function ModuleGrid({
+  states,
+  size,
+  onBlue,
+}: {
+  states: ModuleState[];
+  size?: number;
+  onBlue?: boolean;
+}) {
   return (
     <View style={styles.grid} aria-hidden>
       {states.map((s, i) => (
-        <Module key={i} state={s} size={size} />
+        <Module key={i} state={s} size={size} onBlue={onBlue} />
       ))}
     </View>
   );

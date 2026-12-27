@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
+import type { TextInput } from 'react-native';
 import { Banner, Button, Card, Choice, Field, Screen, Txt } from '@/components/ui';
 import { api, errorMessage, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -11,6 +12,8 @@ export default function Register() {
   const [name, setName] = useState('');
   const [matricule, setMatricule] = useState('');
   const [password, setPassword] = useState('');
+  const matriculeInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -47,6 +50,7 @@ export default function Register() {
 
   return (
     <Screen>
+      <Txt variant="strong">Vous êtes</Txt>
       <Choice
         value={role}
         onChange={setRole}
@@ -55,24 +59,42 @@ export default function Register() {
           { value: 'professor', label: 'Enseignant' },
         ]}
       />
-      {error && <Banner>{error}</Banner>}
-      <Field label="Nom complet" value={name} onChangeText={setName} autoComplete="name" />
+      {role === 'professor' && (
+        <Txt variant="small">Un administrateur validera votre compte avant la première connexion.</Txt>
+      )}
       <Field
+        label="Nom complet"
+        value={name}
+        onChangeText={setName}
+        autoComplete="name"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => matriculeInput.current?.focus()}
+      />
+      <Field
+        ref={matriculeInput}
         label="Matricule"
         value={matricule}
         onChangeText={setMatricule}
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="username-new"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordInput.current?.focus()}
       />
       <Field
-        label="Mot de passe (8 caractères minimum)"
+        ref={passwordInput}
+        label="Mot de passe"
+        hint="8 caractères minimum"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="new-password"
+        returnKeyType="go"
         onSubmitEditing={submit}
       />
+      {error && <Banner>{error}</Banner>}
       <Button label="S’enregistrer" onPress={submit} />
     </Screen>
   );

@@ -5,8 +5,10 @@ import { useFonts } from 'expo-font';
 import { Stack, useCanGoBack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import '@/global.css';
 import { Button, Pending } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { colors, fonts } from '@/lib/theme';
 
 export default function RootLayout() {
@@ -34,12 +36,20 @@ function Navigator() {
   // The guards change in the same render that signs a user in or out, so the router has to do the
   // redirecting: navigating from a screen would run before the new routes are available.
   const home = role ? `${role}/index` : 'sign-in';
+  const askSignOut = async () => {
+    const ok = await confirm(
+      'Se déconnecter ?',
+      'Il faudra votre matricule et votre mot de passe pour revenir.',
+      'Se déconnecter',
+    );
+    if (ok) await signOut();
+  };
   const homeOptions = {
     headerBackVisible: false,
     headerLeft: () => null,
     headerRight: () => (
       <View style={process.env.EXPO_OS === 'web' && { marginRight: 16 }}>
-        <Button small kind="onBlue" label="Déconnexion" onPress={signOut} />
+        <Button small kind="onBlue" label="Déconnexion" onPress={askSignOut} />
       </View>
     ),
   };
@@ -71,7 +81,7 @@ function Navigator() {
           <Stack.Screen name="student/scan" options={{ title: 'Scanner' }} />
         </Stack.Protected>
         <Stack.Protected guard={role === 'professor'} redirectTo={home}>
-          <Stack.Screen name="professor/index" options={{ title: 'Mes cours', ...homeOptions }} />
+          <Stack.Screen name="professor/index" options={{ title: 'Presenza', ...homeOptions }} />
           <Stack.Screen name="professor/course/[id]" options={{ title: 'Cours' }} />
           <Stack.Screen name="professor/session/[id]" options={{ title: 'Séance' }} />
         </Stack.Protected>

@@ -1,0 +1,6 @@
+/* Web only: keyboard focus. The white gap shows on blue, the navy ring on light backgrounds. */
+:focus-visible:not(input, textarea) {
+  outline: 3px solid #13263b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #fff;
+}

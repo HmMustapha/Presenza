@@ -7,6 +7,7 @@ const PATHS = {
   plus: 'M12 5 V19 M5 12 H19',
   share: 'M12 15 V4 M7.5 8 L12 3.5 L16.5 8 M5 13 V18 A2 2 0 0 0 7 20 H17 A2 2 0 0 0 19 18 V13',
   download: 'M12 4 V15 M7.5 11 L12 15.5 L16.5 11 M5 20 H19',
+  check: 'M5 12.5 L10 17.5 L19 7',
   play: 'M8 5 L18.5 12 L8 19 Z',
 };
 

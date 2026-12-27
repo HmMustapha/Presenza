@@ -289,7 +289,7 @@ export function createApp(db: Db, clock: () => number = Date.now) {
       throw new ApiError(
         403,
         'not_enrolled',
-        `Vous n’êtes pas inscrit au cours « ${session.course_name} ». Demandez son code à l’enseignant.`,
+        `Vous n’êtes pas inscrit au cours «\u00a0${session.course_name}\u00a0». Demandez son code à l’enseignant.`,
       );
     }
     const { changes } = db

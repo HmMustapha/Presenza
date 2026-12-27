@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '@/components/logo';
-import { Banner, Button, Field, Screen, Txt } from '@/components/ui';
+import { Banner, Button, Field, Screen, Txt, useWide } from '@/components/ui';
 import { api, errorMessage, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/lib/theme';
@@ -12,9 +12,10 @@ export default function SignIn() {
   const router = useRouter();
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
-  const wide = useWindowDimensions().width >= 900;
+  const wide = useWide();
   const [matricule, setMatricule] = useState('');
   const [password, setPassword] = useState('');
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
@@ -42,7 +43,7 @@ export default function SignIn() {
   );
   const form = (
     <>
-      {error && <Banner>{error}</Banner>}
+      <Txt variant="title">Connexion</Txt>
       <Field
         label="Matricule"
         value={matricule}
@@ -50,17 +51,26 @@ export default function SignIn() {
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="username"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordInput.current?.focus()}
       />
       <Field
+        ref={passwordInput}
         label="Mot de passe"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="current-password"
+        returnKeyType="go"
         onSubmitEditing={submit}
       />
+      {error && <Banner>{error}</Banner>}
       <Button label="Se connecter" onPress={submit} />
-      <Button label="Créer un compte" kind="secondary" onPress={() => router.push('/register')} />
+      <View style={styles.signUp}>
+        <Txt>Première visite ?</Txt>
+        <Button small kind="secondary" label="Créer un compte" onPress={() => router.push('/register')} />
+      </View>
     </>
   );
 
@@ -82,6 +92,17 @@ export default function SignIn() {
 const styles = StyleSheet.create({
   columns: { flex: 1, flexDirection: 'row', backgroundColor: colors.ground },
   brandWide: { flex: 1, backgroundColor: colors.blue, justifyContent: 'center', padding: 72, gap: 28 },
+  signUp: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 8,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
   formWide: {
     flexGrow: 1,
     justifyContent: 'center',

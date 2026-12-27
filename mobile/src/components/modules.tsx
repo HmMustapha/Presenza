@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Icon } from '@/components/icons';
 import { colors } from '@/lib/theme';
 
 export type ModuleState = 'present' | 'absent' | 'waiting' | 'open';
@@ -7,7 +8,16 @@ export type ModuleState = 'present' | 'absent' | 'waiting' | 'open';
  * One square of a QR code standing for one attendance: filled when present, hollow otherwise.
  * A session in progress looks like the corner marker of a QR code.
  */
-export function Module({ state, size = 16 }: { state: ModuleState; size?: number }) {
+export function Module({
+  state,
+  size = 16,
+  check,
+}: {
+  state: ModuleState;
+  size?: number;
+  /** Draws a check mark when present, where the square works as a checkbox. */
+  check?: boolean;
+}) {
   const border =
     state === 'present'
       ? colors.green
@@ -29,6 +39,7 @@ export function Module({ state, size = 16 }: { state: ModuleState; size?: number
         },
       ]}
     >
+      {check && state === 'present' && <Icon name="check" color={colors.ink} size={size * 0.7} />}
       {state === 'open' && (
         <View
           style={{

@@ -1,29 +1,30 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Banner, Button, Field, List, Pending, Row, Screen, Txt } from '@/components/ui';
+import { Banner, Button, Choice, Field, List, Pending, Row, Screen, Section, Txt } from '@/components/ui';
 import { api, errorMessage, type AdminOverview, type User } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { plural } from '@/lib/format';
+import { fold, plural } from '@/lib/format';
 import { colors } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 const ROLES = { student: 'Étudiant', professor: 'Enseignant', admin: 'Administrateur' };
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 export default function Admin() {
   const { state } = useAuth();
   const { data, error, reload } = useApi<AdminOverview>('/admin/overview');
+  const [role, setRole] = useState<'all' | 'student' | 'professor'>('all');
   const [query, setQuery] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   if (!data) return <Pending error={error} retry={reload} />;
 
   const myId = state.status === 'signedIn' ? state.user.id : null;
   const pending = data.users.filter((u) => u.status === 'pending');
-  const others = data.users.filter(
-    (u) => u.status !== 'pending' && fold(`${u.name} ${u.matricule}`).includes(fold(query.trim())),
+  const accounts = data.users.filter((u) => u.status !== 'pending');
+  const shown = accounts.filter(
+    (u) => (role === 'all' || u.role === role) && fold(`${u.name} ${u.matricule}`).includes(fold(query)),
   );
+  const count = (r: User['role']) => accounts.filter((u) => u.role === r).length;
 
   const setStatus = async (user: User, status: 'active' | 'disabled') => {
     setActionError(null);
@@ -47,81 +48,97 @@ export default function Admin() {
     <Screen
       onRefresh={reload}
       hero={
-        <Txt color={colors.paper}>
-          {plural(data.users.length, 'compte')}, {data.counts.courses} cours,{' '}
-          {plural(data.counts.sessions, 'séance')}, {plural(data.counts.attendances, 'présence')}
-        </Txt>
+        <View>
+          <Txt variant="display" color={colors.paper}>
+            Bonjour !
+          </Txt>
+          <Txt color={colors.onBlueSoft}>
+            {data.counts.courses} cours, {plural(data.counts.sessions, 'séance')},{' '}
+            {plural(data.counts.attendances, 'présence')}
+          </Txt>
+        </View>
       }
     >
       {(actionError ?? error) && <Banner>{(actionError ?? error)!}</Banner>}
 
       {pending.length > 0 && (
-        <View style={{ gap: 12 }}>
-          <Txt variant="title">Enseignants à valider</Txt>
+        <Section title={`Enseignants à valider (${pending.length})`}>
           <List>
             {pending.map((u, i) => (
               <Row key={u.id} first={i === 0}>
-                <Identity user={u} />
-                <Button
-                  small
-                  label="Valider"
-                  accessibilityLabel={`Valider ${u.name}`}
-                  onPress={() => setStatus(u, 'active')}
-                />
-                <Button
-                  small
-                  kind="danger"
-                  label="Refuser"
-                  accessibilityLabel={`Refuser ${u.name}`}
-                  onPress={() => setStatus(u, 'disabled')}
-                />
+                <View style={{ flex: 1, gap: 12, paddingVertical: 4 }}>
+                  <Identity user={u} />
+                  {/* The harmless answer comes first and wider, away from the one that shuts out. */}
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <View style={{ flex: 2 }}>
+                      <Button
+                        small
+                        label="Valider"
+                        accessibilityLabel={`Valider ${u.name}`}
+                        onPress={() => setStatus(u, 'active')}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        small
+                        kind="danger"
+                        label="Refuser"
+                        accessibilityLabel={`Refuser ${u.name}`}
+                        onPress={() => setStatus(u, 'disabled')}
+                      />
+                    </View>
+                  </View>
+                </View>
               </Row>
             ))}
           </List>
-        </View>
+        </Section>
       )}
 
-      <Txt variant="title">Comptes</Txt>
-      <Field
-        label="Rechercher un nom ou un matricule"
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-      />
-      {others.length === 0 && <Txt>Aucun compte ne correspond.</Txt>}
-      {others.length > 0 && (
-        <List>
-          {others.map((u, i) => (
-            <Row key={u.id} first={i === 0}>
-              <Identity user={u} />
-              {u.id !== myId &&
-                (u.status === 'active' ? (
+      <Section title="Comptes">
+        <Choice
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: 'all', label: 'Tous', count: accounts.length },
+            { value: 'student', label: 'Étudiants', count: count('student') },
+            { value: 'professor', label: 'Enseignants', count: count('professor') },
+          ]}
+        />
+        <Field
+          label="Rechercher un nom ou un matricule"
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {shown.length === 0 && <Txt>Aucun compte ne correspond.</Txt>}
+        {shown.length > 0 && (
+          <List>
+            {shown.map((u, i) => (
+              <Row key={u.id} first={i === 0}>
+                <Identity user={u} />
+                {u.id !== myId && (
                   <Button
                     small
-                    kind="secondary"
-                    label="Désactiver"
-                    accessibilityLabel={`Désactiver ${u.name}`}
-                    onPress={() => setStatus(u, 'disabled')}
+                    kind={u.status === 'active' ? 'quiet' : 'secondary'}
+                    label={u.status === 'active' ? 'Désactiver' : 'Réactiver'}
+                    accessibilityLabel={`${u.status === 'active' ? 'Désactiver' : 'Réactiver'} ${u.name}`}
+                    onPress={() => setStatus(u, u.status === 'active' ? 'disabled' : 'active')}
                   />
-                ) : (
-                  <Button
-                    small
-                    label="Réactiver"
-                    accessibilityLabel={`Réactiver ${u.name}`}
-                    onPress={() => setStatus(u, 'active')}
-                  />
-                ))}
-            </Row>
-          ))}
-        </List>
-      )}
+                )}
+              </Row>
+            ))}
+          </List>
+        )}
+      </Section>
     </Screen>
   );
 }
 
 function Identity({ user }: { user: User }) {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flexGrow: 1, flexShrink: 1 }}>
       <Txt variant="strong">{user.name}</Txt>
       <Txt variant="small">
         {ROLES[user.role]}, {user.matricule}

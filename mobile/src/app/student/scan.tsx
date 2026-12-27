@@ -6,7 +6,7 @@ import { AccessibilityInfo, ActivityIndicator, Animated, Linking, StyleSheet, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckMark } from '@/components/logo';
 import { Button, Card, Pending, Screen, Txt } from '@/components/ui';
-import { api, errorMessage, type ScanResult } from '@/lib/api';
+import { api, ApiError, errorMessage, type ScanResult } from '@/lib/api';
 import { formatTime } from '@/lib/format';
 import { colors } from '@/lib/theme';
 
@@ -14,7 +14,7 @@ type State =
   | { step: 'scanning' }
   | { step: 'sending' }
   | { step: 'done'; result: ScanResult }
-  | { step: 'failed'; message: string };
+  | { step: 'failed'; message: string; notEnrolled: boolean };
 
 export default function Scan() {
   const router = useRouter();
@@ -32,7 +32,11 @@ export default function Scan() {
       setState({ step: 'done', result });
       vibrate(Haptics.NotificationFeedbackType.Success);
     } catch (e) {
-      setState({ step: 'failed', message: errorMessage(e) });
+      setState({
+        step: 'failed',
+        message: errorMessage(e),
+        notEnrolled: e instanceof ApiError && e.code === 'not_enrolled',
+      });
       vibrate(Haptics.NotificationFeedbackType.Error);
     }
   };
@@ -44,7 +48,9 @@ export default function Scan() {
   if (state.step === 'done') {
     const { course, markedAt, alreadyMarked } = state.result;
     return (
-      <Success>
+      <Success
+        action={<Button label="Terminer" kind="onBlue" onPress={() => router.dismissTo('/student')} />}
+      >
         <Stamp />
         <Txt variant="display" center>
           {alreadyMarked ? 'Déjà enregistré' : 'Présence validée !'}
@@ -52,7 +58,6 @@ export default function Scan() {
         <Txt center>
           {course}, à {formatTime(markedAt)}
         </Txt>
-        <Button label="Terminer" kind="onBlue" onPress={() => router.dismissTo('/student')} />
       </Success>
     );
   }
@@ -63,7 +68,18 @@ export default function Scan() {
           Présence non enregistrée
         </Txt>
         <Txt center>{state.message}</Txt>
-        <Button label="Scanner à nouveau" onPress={retry} />
+        {state.notEnrolled && (
+          <Button
+            icon="plus"
+            label="Rejoindre le cours"
+            onPress={() => router.dismissTo({ pathname: '/student', params: { join: '1' } })}
+          />
+        )}
+        <Button
+          label="Scanner à nouveau"
+          kind={state.notEnrolled ? 'secondary' : 'primary'}
+          onPress={retry}
+        />
       </Result>
     );
   }
@@ -148,9 +164,14 @@ function Result({ children }: { children: React.ReactNode }) {
 }
 
 /** Fully green, so a professor can recognise it from across the room. */
-function Success({ children }: { children: React.ReactNode }) {
+function Success({ children, action }: { children: React.ReactNode; action: React.ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.success, { paddingBottom: insets.bottom + 24 }]}>{children}</View>;
+  return (
+    <View style={[styles.success, { paddingBottom: insets.bottom + 24 }]}>
+      <View style={styles.successBody}>{children}</View>
+      <View style={styles.successAction}>{action}</View>
+    </View>
+  );
 }
 
 /** The check mark lands like a stamp, unless the person asked for less motion. */
@@ -191,10 +212,9 @@ const styles = StyleSheet.create({
   hint: { backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 },
   success: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 18,
     padding: 24,
     backgroundColor: colors.green,
   },
+  successBody: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 18 },
+  successAction: { width: '100%', maxWidth: 420, alignSelf: 'center' },
 });

@@ -5,7 +5,7 @@ export async function shareText(message: string): Promise<string | null> {
     return null;
   }
   await navigator.clipboard.writeText(message);
-  return 'Historique copié. Vous pouvez le coller dans un message.';
+  return 'Texte copié. Vous pouvez le coller dans un message.';
 }
 
 export async function shareCsv(filename: string, content: string): Promise<void> {
